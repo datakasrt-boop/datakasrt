@@ -1,0 +1,960 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>KasRT Digital - Pencatatan Keuangan RT.04 RW.09 CEPU</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Plus Jakarta Sans -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <script src="/src/js/tailwind-config.js"></script>
+    <link rel="stylesheet" href="/src/css/styles.css">
+
+</head>
+<body class="text-slate-800 antialiased selection:bg-emerald-200 selection:text-emerald-950">
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-[70] flex flex-col gap-2 w-[92%] max-w-md pointer-events-none"></div>
+
+    <!-- Custom Confirm Modal -->
+    <div id="confirm-modal" class="fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-xs hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-slate-100">
+            <div class="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mb-3 mx-auto">
+                <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+            </div>
+            <h3 id="confirm-title" class="text-lg font-bold text-center text-slate-900 mb-1">Konfirmasi</h3>
+            <p id="confirm-message" class="text-sm text-center text-slate-500 mb-5 leading-relaxed">Apakah Anda yakin?</p>
+            <div class="grid grid-cols-2 gap-2.5">
+                <button type="button" id="confirm-cancel-btn" class="py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm transition">Batal</button>
+                <button type="button" id="confirm-ok-btn" class="py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-sm shadow-sm transition">Ya, Lanjutkan</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bulk Add Residents Modal -->
+    <div id="bulk-warga-modal" class="fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-xs hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl border border-slate-100">
+            <div class="flex items-center justify-between mb-2">
+                <h3 class="text-base font-bold text-slate-900">Tambah Banyak Warga Sekaligus</h3>
+                <button type="button" onclick="closeBulkModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <p class="text-xs text-slate-500 mb-3 leading-relaxed">Masukkan 1 nama warga per baris dengan format:<br><strong class="text-slate-700">Nama Lengkap | No. Rumah | No. WA (Opsional)</strong></p>
+            <textarea id="bulk-warga-textarea" rows="6" placeholder="Bpk. Hendra Wijaya | Blok A No. 01 | 08123456789&#10;Ibu Siti Aminah | Blok A No. 02 | 08567891234&#10;Bpk. Bambang Sutrisno | Blok B No. 05" class="w-full p-3 rounded-xl border border-slate-300 text-xs sm:text-sm focus:ring-2 focus:ring-emerald-500 outline-none mb-3"></textarea>
+            <div class="grid grid-cols-2 gap-2.5">
+                <button type="button" onclick="closeBulkModal()" class="py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs sm:text-sm transition">Batal</button>
+                <button type="button" onclick="processBulkWarga()" class="py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm shadow-sm transition">Simpan Semua</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Receipt Image Preview Modal -->
+    <div id="receipt-viewer-modal" class="fixed inset-0 z-[60] bg-slate-950/85 backdrop-blur-xs hidden items-center justify-center p-4" onclick="closeReceiptViewer()">
+        <div class="bg-white rounded-2xl max-w-lg w-full overflow-hidden shadow-2xl border border-slate-200" onclick="event.stopPropagation()">
+            <div class="flex items-center justify-between px-4 py-3 border-b border-slate-100">
+                <div class="min-w-0 pr-2">
+                    <h3 id="receipt-viewer-title" class="text-sm font-bold text-slate-900 truncate">Bukti Nota Pengeluaran</h3>
+                    <p id="receipt-viewer-subtitle" class="text-[11px] text-slate-500 truncate">Tanggal & Pos Dana</p>
+                </div>
+                <button type="button" onclick="closeReceiptViewer()" class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 shrink-0">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <div class="bg-slate-900 flex items-center justify-center max-h-[70vh] overflow-auto p-2">
+                <img id="receipt-viewer-img" src="" alt="Bukti Nota" class="max-w-full max-h-[65vh] object-contain rounded-lg">
+            </div>
+            <div class="px-4 py-3 bg-slate-50 flex items-center justify-between gap-2">
+                <a id="receipt-download-link" href="#" download="nota-kas-rt.jpg" class="text-xs font-bold text-emerald-700 hover:underline flex items-center gap-1.5">
+                    <i data-lucide="download" class="w-3.5 h-3.5"></i> Unduh Foto Nota
+                </a>
+                <button type="button" onclick="closeReceiptViewer()" class="px-4 py-1.5 rounded-xl bg-slate-800 text-white text-xs font-bold">Tutup</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- LOGIN SCREEN OVERLAY (2 HAK AKSES: ADMIN & WARGA) -->
+    <div id="login-screen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-emerald-950 via-emerald-900 to-teal-900 relative overflow-hidden">
+        <div class="w-full max-w-md bg-white/95 backdrop-blur-md rounded-3xl shadow-2xl border border-white/40 overflow-hidden relative z-10">
+            <div class="bg-gradient-to-br from-emerald-800 via-emerald-700 to-teal-700 px-6 py-7 text-white text-center relative overflow-hidden">
+                <div class="w-14 h-14 rounded-2xl bg-white/15 backdrop-blur-xs border border-white/25 flex items-center justify-center mx-auto mb-3 shadow-lg">
+                    <i data-lucide="shield-check" class="w-7 h-7 text-emerald-200"></i>
+                </div>
+                <span class="inline-block text-[10px] font-bold uppercase tracking-widest bg-black/20 text-emerald-100 px-2.5 py-0.5 rounded-full mb-1.5">Transparansi Kas Lingkungan</span>
+                <h1 class="text-xl font-extrabold tracking-tight">KasRT Digital</h1>
+                <p class="text-xs text-emerald-100/90 mt-0.5">RT.04 RW.09 CEPU</p>
+            </div>
+
+            <form onsubmit="handleLoginSubmit(event)" class="p-6 space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1.5">Email</label>
+                    <div class="relative">
+                        <i data-lucide="user" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                        <input
+                            type="email"
+                            id="login-username"
+                            autocomplete="username"
+                            placeholder="Masukkan email terdaftar"
+                            required
+                            class="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none bg-slate-50/70">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1.5">Password</label>
+                    <div class="relative">
+                        <i data-lucide="lock" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                        <input type="password" id="login-password" autocomplete="current-password" placeholder="Masukkan password" required class="w-full pl-10 pr-10 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none bg-slate-50/70">
+                        <button type="button" onclick="togglePasswordVisibility()" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600" title="Tampilkan / Sembunyikan Password">
+                            <i id="login-eye-icon" data-lucide="eye" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div id="login-error-box" class="hidden p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold flex items-center gap-2">
+                    <i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i>
+                    <span id="login-error-text">Username atau password salah!</span>
+                </div>
+
+                <button type="submit" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-extrabold text-sm shadow-md transition flex items-center justify-center gap-2">
+                    <i data-lucide="log-in" class="w-4 h-4"></i> Masuk ke Aplikasi
+                </button>
+
+                <div class="pt-3 border-t border-slate-100">
+                    <p class="text-[11px] font-semibold text-slate-500 text-center mb-2">Pilih Akses Cepat (Isi Otomatis):</p>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button type="button" onclick="quickFillLogin('admin@gmail.com')" class="p-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-left transition">
+                            <p class="text-[11px] font-extrabold text-emerald-900 flex items-center gap-1">
+                                <i data-lucide="key-round" class="w-3 h-3"></i> Admin / Bendahara
+                            </p>
+                            <p class="text-[10px] text-emerald-700 mt-0.5">Akses penuh kelola kas</p>
+                        </button>
+                        <button type="button" onclick="quickFillLogin('warga@gmail.com')" class="p-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-left transition">
+                            <p class="text-[11px] font-extrabold text-slate-800 flex items-center gap-1">
+                                <i data-lucide="users" class="w-3 h-3"></i> Akses Warga
+                            </p>
+                            <p class="text-[10px] text-slate-600 mt-0.5">Lihat saldo & laporan kas</p>
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Main App Container -->
+    <div id="main-app-shell" class="hidden max-w-3xl mx-auto min-h-screen flex flex-col bg-slate-50 shadow-xl border-x border-slate-200/70">
+
+        <!-- Sticky Top Header & Dynamic Balance Card -->
+        <header class="bg-gradient-to-br from-emerald-900 via-emerald-800 to-teal-800 text-white pt-5 pb-6 px-4 sm:px-6 rounded-b-3xl shadow-lg relative overflow-hidden">
+            <!-- Top Row: Brand & Role Info -->
+            <div class="flex items-start justify-between gap-3 mb-4 relative z-10">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-11 h-11 rounded-2xl bg-white/15 backdrop-blur-md flex items-center justify-center border border-white/25 shadow-sm shrink-0">
+                        <i data-lucide="wallet" class="w-5 h-5 text-emerald-200"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <h1 class="text-base sm:text-lg font-extrabold tracking-tight leading-tight truncate">KasRT Digital</h1>
+                        <p class="text-[11px] sm:text-xs font-semibold text-emerald-200 truncate">RT.04 RW.09 CEPU</p>
+                        <div class="flex items-center gap-2 mt-1.5 flex-wrap">
+                            <span id="role-badge-pill" class="text-[10px] font-bold bg-amber-400/20 text-amber-200 border border-amber-300/30 px-2 py-0.5 rounded-md">Mode Admin</span>
+                            <span id="db-sync-badge" class="text-[10px] font-semibold text-emerald-100/90 flex items-center gap-1">
+                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-300 animate-pulse"></span> DB Lokal Aktif
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Logout / Switch User Button -->
+                <button type="button" onclick="handleLogout()" class="shrink-0 px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 active:scale-95 border border-white/20 text-xs font-bold text-white flex items-center gap-1.5 transition" title="Keluar / Ganti Akun">
+                    <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+                    <span class="hidden sm:inline">Keluar</span>
+                </button>
+            </div>
+
+            <!-- Period Filter Bar -->
+            <div class="flex items-center justify-between gap-2 bg-black/15 backdrop-blur-md border border-white/15 rounded-2xl px-3.5 py-2 mb-4 relative z-10">
+                <span class="text-xs font-semibold text-emerald-100/90 flex items-center gap-1.5 shrink-0">
+                    <i data-lucide="calendar" class="w-3.5 h-3.5 text-emerald-300"></i> Periode Laporan:
+                </span>
+                <select id="filter-period" class="bg-transparent text-xs sm:text-sm font-bold text-white focus:outline-none cursor-pointer text-right truncate">
+                    <option value="ALL" class="text-slate-900">Semua Waktu (Saldo Akumulasi)</option>
+                </select>
+            </div>
+
+            <!-- Collapsible Dashboard Summary Area -->
+            <div id="header-summary-cards" class="relative z-10 space-y-4">
+                <!-- Main Balance Card -->
+                <div class="bg-white/12 backdrop-blur-md border border-white/20 rounded-2xl p-4 sm:p-5 shadow-inner">
+                    <div class="flex items-center justify-between gap-2 mb-1">
+                        <p id="balance-label" class="text-xs font-medium text-emerald-100/90">Total Saldo Kas RT (Semua Waktu)</p>
+                        <span class="text-[10px] font-bold uppercase tracking-wider bg-white/15 px-2 py-0.5 rounded-md text-emerald-100">Kas Gabungan</span>
+                    </div>
+                    <p id="total-balance" class="text-2xl sm:text-3xl font-extrabold tracking-tight text-white mb-4">Rp 0</p>
+                    <div class="grid grid-cols-2 gap-3 pt-3 border-t border-white/15">
+                        <div class="flex items-center gap-2.5 bg-white/5 rounded-xl p-2">
+                            <div class="w-8 h-8 rounded-lg bg-emerald-400/25 flex items-center justify-center text-emerald-200 shrink-0">
+                                <i data-lucide="arrow-down-left" class="w-4 h-4"></i>
+                            </div>
+                            <div class="min-w-0">
+                                <p class="text-[10px] sm:text-[11px] text-emerald-100/80">Total Pemasukan</p>
+                                <p id="total-income" class="text-xs sm:text-sm font-extrabold text-white truncate">Rp 0</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2.5 bg-white/5 rounded-xl p-2">
+                            <div class="w-8 h-8 rounded-lg bg-rose-400/25 flex items-center justify-center text-rose-200 shrink-0">
+                                <i data-lucide="arrow-up-right" class="w-4 h-4"></i>
+                            </div>
+                            <div class="min-w-0">
+                                <p class="text-[10px] sm:text-[11px] text-emerald-100/80">Total Pengeluaran</p>
+                                <p id="total-expense" class="text-xs sm:text-sm font-extrabold text-white truncate">Rp 0</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Rincian Saldo per Pos Dana -->
+                <div>
+                    <div class="flex items-center justify-between mb-2.5 px-0.5">
+                        <h2 class="text-xs font-bold uppercase tracking-wider text-emerald-100 flex items-center gap-1.5">
+                            <i data-lucide="layers" class="w-3.5 h-3.5 text-emerald-300"></i> Rincian Saldo per Pos Dana
+                        </h2>
+                        <span class="text-[11px] text-emerald-200/80">Terpisah otomatis</span>
+                    </div>
+                    <div id="fund-buckets-container" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                        <!-- Rendered dynamically -->
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Content Area -->
+        <main class="flex-1 px-4 pt-5 pb-safe sm:px-6">
+            
+            <!-- TAB 1: DASHBOARD RINGKASAN & STATUS IURAN BULAN INI -->
+            <section id="tab-dashboard" class="tab-section space-y-5">
+                <!-- Quick Action Shortcuts -->
+                <div id="dash-quick-actions" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                    <button type="button" onclick="switchTab('catat', 'pemasukan')" class="admin-only-el bg-white p-3.5 rounded-2xl border border-slate-200/90 shadow-xs hover:border-emerald-400 hover:shadow-md active:scale-95 transition flex flex-col items-center text-center gap-2">
+                        <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                            <i data-lucide="plus-circle" class="w-5 h-5"></i>
+                        </div>
+                        <span class="text-xs font-bold text-slate-800">Catat Iuran</span>
+                    </button>
+                    <button type="button" onclick="switchTab('catat', 'pengeluaran')" class="admin-only-el bg-white p-3.5 rounded-2xl border border-slate-200/90 shadow-xs hover:border-rose-400 hover:shadow-md active:scale-95 transition flex flex-col items-center text-center gap-2">
+                        <div class="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
+                            <i data-lucide="minus-circle" class="w-5 h-5"></i>
+                        </div>
+                        <span class="text-xs font-bold text-slate-800">Pengeluaran</span>
+                    </button>
+                    <button type="button" onclick="switchTab('warga')" class="bg-white p-3.5 rounded-2xl border border-slate-200/90 shadow-xs hover:border-teal-400 hover:shadow-md active:scale-95 transition flex flex-col items-center text-center gap-2">
+                        <div class="w-10 h-10 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center">
+                            <i data-lucide="users" class="w-5 h-5"></i>
+                        </div>
+                        <span class="text-xs font-bold text-slate-800">Status Warga</span>
+                    </button>
+                    <button type="button" onclick="copyWhatsAppReport()" class="bg-white p-3.5 rounded-2xl border border-slate-200/90 shadow-xs hover:border-sky-400 hover:shadow-md active:scale-95 transition flex flex-col items-center text-center gap-2">
+                        <div class="w-10 h-10 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center">
+                            <i data-lucide="share-2" class="w-5 h-5"></i>
+                        </div>
+                        <span class="text-xs font-bold text-slate-800">Laporan WA</span>
+                    </button>
+                </div>
+
+                <!-- Progress Iuran Warga Bulan Berjalan -->
+                <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/80">
+                    <div class="flex items-center justify-between mb-3">
+                        <div>
+                            <h3 class="text-sm sm:text-base font-bold text-slate-900">Progres Iuran Warga (<span id="dash-current-month-name">Bulan Ini</span>)</h3>
+                            <p class="text-xs text-slate-500">Warga wajib iuran yang sudah membayar</p>
+                        </div>
+                        <button type="button" onclick="switchTab('warga')" class="text-xs font-bold text-emerald-700 hover:underline flex items-center gap-1">
+                            Lihat Detail <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+
+                    <div class="flex items-end justify-between mb-2">
+                        <div>
+                            <span id="dash-paid-count" class="text-2xl font-extrabold text-emerald-700">0</span>
+                            <span class="text-xs font-semibold text-slate-500"> dari <span id="dash-total-warga">0</span> KK Wajib Iuran</span>
+                        </div>
+                        <span id="dash-paid-percent" class="text-xs font-extrabold bg-emerald-100 text-emerald-800 px-2.5 py-1 rounded-full">0%</span>
+                    </div>
+
+                    <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden">
+                        <div id="dash-progress-bar" class="h-full bg-gradient-to-r from-emerald-500 to-teal-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <!-- Transaksi Terbaru -->
+                <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/80">
+                    <div class="flex items-center justify-between mb-3">
+                        <h3 class="text-sm sm:text-base font-bold text-slate-900">Aktivitas Transaksi Terakhir</h3>
+                        <button type="button" onclick="switchTab('laporan')" class="text-xs font-bold text-emerald-700 hover:underline">Semua Riwayat</button>
+                    </div>
+                    <div id="dash-recent-tx" class="divide-y divide-slate-100">
+                        <!-- Rendered dynamically -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 2: MASTER DATA WARGA & MATRIKS STATUS IURAN -->
+            <section id="tab-warga" class="tab-section hidden space-y-5">
+                <!-- Role-specific page introduction -->
+                <div class="admin-role-only warga-page-intro admin-intro rounded-2xl p-4 sm:p-5 text-white relative overflow-hidden">
+                    <div class="relative z-10 flex items-center gap-3">
+                        <div class="w-11 h-11 rounded-2xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0"><i data-lucide="users-round" class="w-5 h-5"></i></div>
+                        <div class="min-w-0"><p class="text-[10px] uppercase tracking-[.16em] font-bold text-emerald-100">Panel pengelolaan</p><h2 class="text-lg sm:text-xl font-extrabold">Manajemen Data Warga</h2><p class="text-xs text-white/75 mt-0.5">Tambah, perbarui, cari, dan pantau status iuran warga.</p></div>
+                    </div>
+                    <div class="absolute -right-8 -bottom-12 w-40 h-40 rounded-full border-[22px] border-white/10"></div>
+                </div>
+                <div class="resident-role-only warga-page-intro resident-intro rounded-2xl p-4 sm:p-5">
+                    <div class="flex items-center gap-3">
+                        <div class="w-11 h-11 rounded-2xl bg-sky-100 text-sky-700 flex items-center justify-center shrink-0"><i data-lucide="contact-round" class="w-5 h-5"></i></div>
+                        <div class="min-w-0"><p class="text-[10px] uppercase tracking-[.15em] font-bold text-sky-700">Portal warga · akses baca</p><h2 class="text-lg sm:text-xl font-extrabold text-slate-900">Informasi Warga & Iuran</h2><p class="text-xs text-slate-600 mt-0.5">Lihat daftar warga dan pantau status pembayaran iuran secara transparan.</p></div>
+                    </div>
+                </div>
+
+                <!-- Form Input Warga Baru / Edit Warga (Admin Only) -->
+                <div class="admin-only-el admin-form-panel bg-white rounded-2xl p-4 sm:p-6 shadow-sm border border-slate-200/80">
+                    <div class="flex flex-wrap items-center justify-between gap-3 mb-5 pb-4 border-b border-slate-100">
+                        <div>
+                            <div class="flex items-center gap-2 mb-1"><span class="w-7 h-7 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center"><i data-lucide="user-round-plus" class="w-4 h-4"></i></span><h2 id="warga-form-title" class="text-base sm:text-lg font-bold text-slate-900">Input Data Warga Baru</h2></div>
+                            <p class="text-xs text-slate-500">Lengkapi identitas dan informasi hunian kepala keluarga.</p>
+                        </div>
+                        <button type="button" onclick="openBulkModal()" class="px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold transition flex items-center gap-1.5">
+                            <i data-lucide="list-plus" class="w-4 h-4"></i> Tambah Banyak Sekaligus
+                        </button>
+                    </div>
+
+                    <form id="form-warga" onsubmit="handleWargaSubmit(event)" class="space-y-4">
+                        <div class="form-section-caption"><span>01</span> Identitas warga</div>
+                        <input type="hidden" id="warga-edit-id" value="">
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div class="sm:col-span-2">
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Lengkap Kepala Keluarga / Warga <span class="text-rose-500">*</span></label>
+                                <input type="text" id="warga-nama" placeholder="Contoh: Bpk. Ahmad Fauzi" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-500 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">No. Rumah / Blok <span class="text-rose-500">*</span></label>
+                                <input type="text" id="warga-rumah" placeholder="Contoh: Blok A No. 01" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-500 outline-none">
+                            </div>
+                        </div>
+
+                        <div class="form-section-caption pt-1"><span>02</span> Informasi kontak & status</div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Nomor WhatsApp / HP <span class="text-slate-400 font-normal">(Opsional)</span></label>
+                                <div class="relative">
+                                    <i data-lucide="phone" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                                    <input type="tel" id="warga-wa" placeholder="Contoh: 081234567890" class="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-500 outline-none">
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Status Hunian / Kepesertaan</label>
+                                <select id="warga-status" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-medium focus:ring-2 focus:ring-emerald-500 outline-none bg-white">
+                                    <option value="Tetap">Warga Tetap (Wajib Iuran)</option>
+                                    <option value="Kontrak">Warga Kontrak / Kos (Wajib Iuran)</option>
+                                    <option value="Bebas Iuran">Bebas Iuran (Lansia / Tidak Mampu / Kosong)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-2.5 pt-1">
+                            <button type="submit" id="warga-submit-btn" class="flex-1 sm:flex-none px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs sm:text-sm font-bold shadow-sm transition flex items-center justify-center gap-1.5">
+                                <i data-lucide="user-plus" class="w-4 h-4"></i> Simpan Data Warga
+                            </button>
+                            <button type="button" id="warga-cancel-edit-btn" onclick="resetWargaForm()" class="hidden px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-semibold transition">
+                                Batal Edit
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Daftar Warga & Matriks Status Bayar Bulanan -->
+                <div class="warga-list-panel bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/80 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
+                        <div>
+                            <h3 class="text-base font-bold text-slate-900">Daftar Warga & Status Iuran (<span id="warga-count-badge">0</span>)</h3>
+                            <p class="text-xs text-slate-500">Pantau lunas/tunggakan per bulan secara transparan</p>
+                        </div>
+                        <div class="flex items-center gap-1.5 bg-slate-100 px-2.5 py-1.5 rounded-xl border border-slate-200">
+                            <span class="text-[11px] font-semibold text-slate-600">Tahun:</span>
+                            <select id="warga-matrix-year" onchange="renderWargaList()" class="bg-transparent text-xs font-extrabold text-emerald-700 focus:outline-none cursor-pointer">
+                                <option value="2025">2025</option>
+                                <option value="2026" selected>2026</option>
+                                <option value="2027">2027</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Search & Filter Status Bulan Ini -->
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <div class="sm:col-span-2 relative">
+                            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                            <input type="text" id="search-warga" oninput="renderWargaList()" placeholder="Cari nama warga atau nomor rumah..." class="w-full pl-9 pr-3.5 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm focus:ring-2 focus:ring-emerald-500 outline-none">
+                        </div>
+                        <select id="filter-warga-status" onchange="renderWargaList()" class="px-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm font-semibold text-slate-700 bg-slate-50 focus:outline-none">
+                            <option value="ALL">Semua Warga</option>
+                            <option value="UNPAID_NOW">Belum Bayar Bulan Ini</option>
+                            <option value="PAID_NOW">Sudah Lunas Bulan Ini</option>
+                            <option value="EXEMPT">Bebas Iuran</option>
+                        </select>
+                    </div>
+
+                    <!-- Resident Cards Container -->
+                    <div id="warga-list-container" class="space-y-3">
+                        <!-- Rendered dynamically -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 3: CATAT TRANSAKSI (ADMIN ONLY) -->
+            <section id="tab-catat" class="tab-section hidden space-y-5">
+                <!-- Mode Switcher: Pemasukan vs Pengeluaran -->
+                <div class="grid grid-cols-2 gap-2 p-1.5 bg-slate-200/80 rounded-2xl">
+                    <button type="button" id="main-mode-pemasukan" onclick="setCatatMode('pemasukan')" class="py-2.5 px-3 rounded-xl text-xs sm:text-sm font-extrabold bg-emerald-600 text-white shadow-sm transition flex items-center justify-center gap-2">
+                        <i data-lucide="arrow-down-left" class="w-4 h-4"></i> Catat Pemasukan
+                    </button>
+                    <button type="button" id="main-mode-pengeluaran" onclick="setCatatMode('pengeluaran')" class="py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold text-slate-700 hover:bg-white/60 transition flex items-center justify-center gap-2">
+                        <i data-lucide="arrow-up-right" class="w-4 h-4"></i> Catat Pengeluaran
+                    </button>
+                </div>
+
+                <!-- SUB-VIEW A: FORM CATAT PEMASUKAN -->
+                <div id="subview-pemasukan" class="bg-white rounded-2xl p-4 sm:p-6 shadow-sm border border-slate-200/80">
+                    <div class="flex items-center justify-between mb-4">
+                        <div>
+                            <h2 class="text-lg font-bold text-slate-900">Catat Pemasukan</h2>
+                            <p class="text-xs text-slate-500">Pilih jenis pemasukan kas RT</p>
+                        </div>
+                        <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                            <i data-lucide="plus-circle" class="w-5 h-5"></i>
+                        </div>
+                    </div>
+
+                    <!-- Income Type Switcher (3 Jenis: Iuran Warga, Pos Jimpitan, Pemasukan Lain) -->
+                    <div class="grid grid-cols-3 gap-1.5 p-1 bg-slate-100 rounded-xl mb-5">
+                        <button type="button" id="btn-type-iuran" onclick="setIncomeType('iuran')" class="py-2.5 px-2 rounded-lg text-[11px] sm:text-xs font-bold bg-white text-emerald-700 shadow-xs transition flex items-center justify-center gap-1">
+                            <i data-lucide="users" class="w-3.5 h-3.5 shrink-0"></i> Iuran Warga
+                        </button>
+                        <button type="button" id="btn-type-jimpitan" onclick="setIncomeType('jimpitan')" class="py-2.5 px-2 rounded-lg text-[11px] sm:text-xs font-semibold text-slate-600 hover:text-slate-900 transition flex items-center justify-center gap-1">
+                            <i data-lucide="coins" class="w-3.5 h-3.5 shrink-0"></i> Pos Jimpitan
+                        </button>
+                        <button type="button" id="btn-type-lain" onclick="setIncomeType('lain')" class="py-2.5 px-2 rounded-lg text-[11px] sm:text-xs font-semibold text-slate-600 hover:text-slate-900 transition flex items-center justify-center gap-1">
+                            <i data-lucide="gift" class="w-3.5 h-3.5 shrink-0"></i> Donasi / Lain
+                        </button>
+                    </div>
+
+                    <!-- FORM A: IURAN RUTIN WARGA (DENGAN CEKLIS NAMA WARGA) -->
+                    <form id="form-iuran" onsubmit="handleIuranSubmit(event)" class="space-y-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Tanggal Transaksi</label>
+                            <input type="date" id="iuran-date" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none bg-slate-50/50">
+                        </div>
+
+                        <!-- Pilih Bulan Iuran (Multi-select chips) -->
+                        <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80">
+                            <div class="flex items-center justify-between mb-2">
+                                <label class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                                    <i data-lucide="calendar-check" class="w-4 h-4 text-emerald-600"></i>
+                                    1. Pilih Bulan Iuran <span class="text-rose-500">*</span>
+                                </label>
+                                <span id="selected-months-badge" class="text-xs font-bold text-emerald-700 bg-emerald-100 px-2.5 py-0.5 rounded-full">1 Bulan</span>
+                            </div>
+                            
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="text-xs font-semibold text-slate-600">Tahun Tagihan:</span>
+                                <select id="iuran-year" onchange="renderMonthChips(); renderResidentChecklist();" class="text-xs font-bold bg-white border border-slate-300 rounded-lg px-2.5 py-1 text-slate-700 focus:outline-none focus:border-emerald-500">
+                                    <option value="2025">2025</option>
+                                    <option value="2026" selected>2026</option>
+                                    <option value="2027">2027</option>
+                                </select>
+                            </div>
+
+                            <div id="month-chips-grid" class="grid grid-cols-4 sm:grid-cols-6 gap-1.5">
+                                <!-- 12 months rendered via JS -->
+                            </div>
+                        </div>
+
+                        <!-- Checklist Nama Warga yang Membayar -->
+                        <div class="bg-emerald-50/60 p-3.5 rounded-2xl border border-emerald-200/80 space-y-2.5">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <label class="text-xs font-bold text-emerald-950 flex items-center gap-1.5">
+                                    <i data-lucide="check-square" class="w-4 h-4 text-emerald-600"></i>
+                                    2. Ceklis Nama Warga yang Membayar <span class="text-rose-500">*</span>
+                                </label>
+                                <span id="selected-warga-count-badge" class="text-xs font-extrabold text-white bg-emerald-600 px-2.5 py-0.5 rounded-full">0 Warga dipilih</span>
+                            </div>
+
+                            <!-- Search & Quick Check Tools -->
+                            <div class="flex flex-col sm:flex-row gap-2">
+                                <div class="relative flex-1">
+                                    <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                                    <input type="text" id="iuran-warga-search" oninput="renderResidentChecklist()" placeholder="Cari nama warga / no. rumah..." class="w-full pl-8 pr-3 py-2 rounded-xl border border-emerald-200 text-xs bg-white focus:ring-2 focus:ring-emerald-500 outline-none">
+                                </div>
+                                <div class="flex gap-1.5 shrink-0">
+                                    <button type="button" onclick="selectAllUnpaidWarga()" class="px-2.5 py-2 rounded-xl bg-white hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-bold transition">
+                                        Pilih Belum Lunas
+                                    </button>
+                                    <button type="button" onclick="clearSelectedWarga()" class="px-2.5 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 text-[11px] font-semibold transition">
+                                        Reset
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Scrollable Resident Checklist Box -->
+                            <div id="iuran-warga-checklist-box" class="max-h-60 overflow-y-auto bg-white rounded-xl border border-emerald-200/80 divide-y divide-slate-100">
+                                <!-- Rendered dynamically -->
+                            </div>
+                        </div>
+
+                        <!-- Dynamic Custom Fields (From Form Builder) -->
+                        <div id="dynamic-custom-fields-container" class="space-y-3 empty:hidden"></div>
+
+                        <!-- Checklist Komponen Iuran -->
+                        <div>
+                            <div class="flex items-center justify-between mb-2">
+                                <label class="text-xs font-bold text-slate-800">3. Komponen Iuran (Per Warga / Bulan)</label>
+                                <button type="button" onclick="switchTab('builder')" class="text-[11px] font-semibold text-emerald-600 hover:underline flex items-center gap-1">
+                                    <i data-lucide="settings-2" class="w-3 h-3"></i> Atur Nominal
+                                </button>
+                            </div>
+                            <div id="iuran-components-checklist" class="space-y-2">
+                                <!-- Rendered dynamically -->
+                            </div>
+                        </div>
+
+                        <!-- Metode Pembayaran -->
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Metode Pembayaran</label>
+                            <div class="grid grid-cols-2 gap-2.5">
+                                <label class="cursor-pointer">
+                                    <input type="radio" name="iuran-metode" value="Tunai" checked class="peer sr-only">
+                                    <div class="p-3 rounded-xl border border-slate-200 peer-checked:border-emerald-600 peer-checked:bg-emerald-50/70 peer-checked:text-emerald-800 flex items-center justify-center gap-2 text-xs sm:text-sm font-semibold text-slate-600 transition">
+                                        <i data-lucide="banknote" class="w-4 h-4"></i> Tunai (Cash)
+                                    </div>
+                                </label>
+                                <label class="cursor-pointer">
+                                    <input type="radio" name="iuran-metode" value="Transfer / QRIS" class="peer sr-only">
+                                    <div class="p-3 rounded-xl border border-slate-200 peer-checked:border-emerald-600 peer-checked:bg-emerald-50/70 peer-checked:text-emerald-800 flex items-center justify-center gap-2 text-xs sm:text-sm font-semibold text-slate-600 transition">
+                                        <i data-lucide="qr-code" class="w-4 h-4"></i> Transfer / QRIS
+                                    </div>
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- Total Calculation Box & Submit -->
+                        <div class="bg-emerald-900 text-white rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-md">
+                            <div>
+                                <p class="text-xs text-emerald-200" id="iuran-calc-formula">0 warga × Rp 35.000 × 1 bulan</p>
+                                <p class="text-2xl font-extrabold tracking-tight" id="iuran-total-preview">Rp 0</p>
+                            </div>
+                            <button type="submit" class="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-emerald-950 font-extrabold text-sm shadow-lg transition flex items-center justify-center gap-2">
+                                <i data-lucide="check-circle-2" class="w-5 h-5"></i> Simpan Pemasukan
+                            </button>
+                        </div>
+                    </form>
+
+                    <!-- FORM B: SETORAN POS JIMPITAN -->
+                    <form id="form-jimpitan" onsubmit="handleJimpitanSubmit(event)" class="space-y-4 hidden">
+                        <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 flex items-start gap-2.5">
+                            <i data-lucide="coins" class="w-5 h-5 text-amber-600 shrink-0 mt-0.5"></i>
+                            <div class="text-xs text-amber-900 leading-relaxed">
+                                <strong>Setoran Khusus Pos Jimpitan:</strong> Dana yang dicatat di sini akan langsung menambah saldo khusus <strong>Pos Jimpitan</strong> tanpa memotong atau tercampur dengan pos iuran lainnya.
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Tanggal Setoran Jimpitan</label>
+                            <input type="date" id="jimpitan-date" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-500 outline-none bg-slate-50/50">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Keterangan / Jadwal Ronda <span class="text-rose-500">*</span></label>
+                            <input type="text" id="jimpitan-desc" placeholder="Contoh: Hasil jimpitan malam Minggu / Minggu ke-2" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-500 outline-none">
+                            <div class="flex gap-1.5 overflow-x-auto no-scrollbar mt-2">
+                                <button type="button" onclick="document.getElementById('jimpitan-desc').value='Setoran Jimpitan Harian / Ronda Malam'" class="shrink-0 text-[11px] bg-slate-100 hover:bg-slate-200 text-slate-600 px-2.5 py-1 rounded-lg transition">+ Jimpitan Harian</button>
+                                <button type="button" onclick="document.getElementById('jimpitan-desc').value='Rekap Jimpitan Mingguan'" class="shrink-0 text-[11px] bg-slate-100 hover:bg-slate-200 text-slate-600 px-2.5 py-1 rounded-lg transition">+ Rekap Mingguan</button>
+                                <button type="button" onclick="document.getElementById('jimpitan-desc').value='Rekap Jimpitan Bulanan'" class="shrink-0 text-[11px] bg-slate-100 hover:bg-slate-200 text-slate-600 px-2.5 py-1 rounded-lg transition">+ Rekap Bulanan</button>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Petugas Penyetor <span class="text-slate-400 font-normal">(Opsional)</span></label>
+                            <input type="text" id="jimpitan-petugas" placeholder="Contoh: Regu Ronda Blok A / Bpk. Joko" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Total Uang Jimpitan Terkumpul (Rp) <span class="text-rose-500">*</span></label>
+                            <div class="relative">
+                                <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-400">Rp</span>
+                                <input type="number" id="jimpitan-amount" min="500" step="500" placeholder="25000" required class="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-300 text-lg font-extrabold text-emerald-700 focus:ring-2 focus:ring-emerald-500 outline-none">
+                            </div>
+                        </div>
+                        <button type="submit" class="w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-sm shadow-md transition flex items-center justify-center gap-2">
+                            <i data-lucide="coins" class="w-5 h-5"></i> Simpan Setoran Pos Jimpitan
+                        </button>
+                    </form>
+
+                    <!-- FORM C: PEMASUKAN LAIN / DONASI -->
+                    <form id="form-pemasukan-lain" onsubmit="handlePemasukanLainSubmit(event)" class="space-y-4 hidden">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Tanggal Transaksi</label>
+                            <input type="date" id="lain-date" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-500 outline-none bg-slate-50/50">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Masuk ke Pos Dana Tujuan <span class="text-rose-500">*</span></label>
+                            <select id="lain-pos" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-medium focus:ring-2 focus:ring-emerald-500 outline-none bg-white">
+                                <!-- Populated dynamically -->
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Keterangan Pemasukan / Donasi <span class="text-rose-500">*</span></label>
+                            <input type="text" id="lain-desc" placeholder="Contoh: Donasi Warga untuk Kerja Bakti / Sumbangan 17-an" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Nominal (Rp) <span class="text-rose-500">*</span></label>
+                            <div class="relative">
+                                <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-400">Rp</span>
+                                <input type="number" id="lain-amount" min="500" step="500" placeholder="50000" required class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 text-base font-bold text-slate-900 focus:ring-2 focus:ring-emerald-500 outline-none">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Metode Penerimaan</label>
+                            <select id="lain-metode" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-500 outline-none bg-white">
+                                <option value="Tunai">Tunai (Cash)</option>
+                                <option value="Transfer / QRIS">Transfer / QRIS</option>
+                            </select>
+                        </div>
+                        <button type="submit" class="w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-sm shadow-md transition flex items-center justify-center gap-2">
+                            <i data-lucide="save" class="w-5 h-5"></i> Simpan Pemasukan Lain
+                        </button>
+                    </form>
+                </div>
+
+                <!-- SUB-VIEW B: FORM CATAT PENGELUARAN -->
+                <div id="subview-pengeluaran" class="hidden bg-white rounded-2xl p-4 sm:p-6 shadow-sm border border-slate-200/80">
+                    <div class="flex items-center justify-between mb-4">
+                        <div>
+                            <h2 class="text-lg font-bold text-slate-900">Catat Pengeluaran RT</h2>
+                            <p class="text-xs text-slate-500">Pilih sumber pos dana agar saldo tiap pos tetap akurat</p>
+                        </div>
+                        <div class="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
+                            <i data-lucide="minus-circle" class="w-5 h-5"></i>
+                        </div>
+                    </div>
+
+                    <form id="form-pengeluaran" onsubmit="handlePengeluaranSubmit(event)" class="space-y-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Tanggal Pengeluaran</label>
+                            <input type="date" id="expense-date" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-rose-500 focus:border-rose-500 outline-none bg-slate-50/50">
+                        </div>
+
+                        <!-- Pilih Sumber Pos Dana -->
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Sumber Pos Dana yang Dipakai <span class="text-rose-500">*</span></label>
+                            <div id="expense-pos-selector" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                <!-- Rendered dynamically -->
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Keterangan Pengeluaran <span class="text-rose-500">*</span></label>
+                            <input type="text" id="expense-desc" placeholder="Contoh: Bayar token listrik pos kamling / Iuran sampah bulanan" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-rose-500 focus:border-rose-500 outline-none">
+                            <div class="flex gap-1.5 overflow-x-auto no-scrollbar mt-2">
+                                <button type="button" onclick="fillExpenseDesc('Token listrik pos kamling & PJU')" class="shrink-0 text-[11px] bg-slate-100 hover:bg-slate-200 text-slate-600 px-2.5 py-1 rounded-lg transition">+ Token Listrik Pos</button>
+                                <button type="button" onclick="fillExpenseDesc('Setoran petugas pengangkut sampah RT')" class="shrink-0 text-[11px] bg-slate-100 hover:bg-slate-200 text-slate-600 px-2.5 py-1 rounded-lg transition">+ Pengangkutan Sampah</button>
+                                <button type="button" onclick="fillExpenseDesc('Konsumsi kerja bakti / rapat RT')" class="shrink-0 text-[11px] bg-slate-100 hover:bg-slate-200 text-slate-600 px-2.5 py-1 rounded-lg transition">+ Konsumsi Rapat</button>
+                                <button type="button" onclick="fillExpenseDesc('Santunan sosial / duka warga')" class="shrink-0 text-[11px] bg-slate-100 hover:bg-slate-200 text-slate-600 px-2.5 py-1 rounded-lg transition">+ Santunan Duka</button>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Nominal Pengeluaran (Rp) <span class="text-rose-500">*</span></label>
+                            <div class="relative">
+                                <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-400">Rp</span>
+                                <input type="number" id="expense-amount" min="500" step="500" placeholder="0" required class="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-300 text-lg font-extrabold text-rose-700 focus:ring-2 focus:ring-rose-500 focus:border-rose-500 outline-none">
+                            </div>
+                        </div>
+
+                        <!-- Upload / Kamera Foto Nota -->
+                        <div>
+                            <div class="flex items-center justify-between mb-1.5">
+                                <label class="block text-xs font-semibold text-slate-700">Foto Nota / Bukti Kwitansi <span class="text-slate-400 font-normal">(Opsional)</span></label>
+                                <span class="text-[10px] text-slate-400">Otomatis dikompres</span>
+                            </div>
+
+                            <label id="expense-receipt-dropzone" class="flex flex-col items-center justify-center p-4 rounded-xl border-2 border-dashed border-slate-300 hover:border-rose-400 bg-slate-50/70 hover:bg-rose-50/30 cursor-pointer transition text-center gap-1.5">
+                                <div class="w-10 h-10 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center">
+                                    <i data-lucide="camera" class="w-5 h-5"></i>
+                                </div>
+                                <span class="text-xs font-bold text-slate-700">Ambil Foto / Pilih Gambar Nota</span>
+                                <span class="text-[11px] text-slate-400">Mendukung Kamera HP, JPG, PNG, WebP</span>
+                                <input type="file" id="expense-receipt-input" accept="image/*" onchange="handleReceiptUpload(event)" class="hidden">
+                            </label>
+
+                            <div id="expense-receipt-preview-box" class="hidden mt-2 p-2.5 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-between gap-3">
+                                <div class="flex items-center gap-3 min-w-0">
+                                    <img id="expense-receipt-preview-img" src="" alt="Preview Nota" class="w-14 h-14 rounded-lg object-cover border border-slate-300 shrink-0 bg-white">
+                                    <div class="min-w-0">
+                                        <p class="text-xs font-bold text-slate-800 truncate">Foto Nota Siap Disimpan</p>
+                                        <p id="expense-receipt-size-info" class="text-[11px] text-emerald-700 font-medium">Terkompresi otomatis</p>
+                                    </div>
+                                </div>
+                                <button type="button" onclick="clearExpenseReceipt()" class="p-2 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-100 transition shrink-0" title="Hapus Foto Nota">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="w-full py-3.5 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-bold text-sm shadow-md transition flex items-center justify-center gap-2 mt-2">
+                            <i data-lucide="arrow-up-right" class="w-5 h-5"></i> Simpan Pengeluaran
+                        </button>
+                    </form>
+                </div>
+            </section>
+
+            <!-- TAB 4: RIWAYAT & LAPORAN -->
+            <section id="tab-laporan" class="tab-section hidden space-y-4">
+                <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/80">
+                    <h2 class="text-base font-bold text-slate-900 mb-1">Bagikan & Ekspor Laporan RT</h2>
+                    <p class="text-xs text-slate-500 mb-3.5">Laporan otomatis menyesuaikan filter periode di bagian atas (<span id="report-period-label" class="font-semibold text-emerald-700">Semua Waktu</span>).</p>
+                    
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <button type="button" onclick="copyWhatsAppReport()" class="py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-sm transition flex items-center justify-center gap-2">
+                            <i data-lucide="share-2" class="w-4 h-4"></i> Salin Laporan ke WhatsApp
+                        </button>
+                        <button type="button" onclick="exportCSV()" class="py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-900 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-sm transition flex items-center justify-center gap-2">
+                            <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Export CSV / Excel
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Search & Filter Bar -->
+                <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-3">
+                    <div class="flex flex-col sm:flex-row gap-2.5">
+                        <div class="relative flex-1">
+                            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                            <input type="text" id="search-tx" oninput="renderTransactions()" placeholder="Cari nama warga, no. rumah, atau keterangan..." class="w-full pl-9 pr-3.5 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm focus:ring-2 focus:ring-emerald-500 outline-none">
+                        </div>
+                        <select id="filter-tx-type" onchange="renderTransactions()" class="px-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm font-semibold text-slate-700 bg-slate-50 focus:outline-none">
+                            <option value="ALL">Semua Transaksi</option>
+                            <option value="IN">Pemasukan Saja (+)</option>
+                            <option value="OUT">Pengeluaran Saja (-)</option>
+                        </select>
+                    </div>
+
+                    <!-- Transaction List Container -->
+                    <div id="transactions-list" class="divide-y divide-slate-100">
+                        <!-- Rendered dynamically -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 5: FORM BUILDER & DATABASE (ADMIN ONLY) -->
+            <section id="tab-builder" class="tab-section hidden space-y-5">
+                <div class="bg-gradient-to-r from-slate-800 to-slate-900 text-white rounded-2xl p-4 sm:p-5 shadow-md">
+                    <div class="flex items-start justify-between gap-3">
+                        <div>
+                            <span class="inline-block text-[10px] font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 px-2 py-0.5 rounded-full mb-1.5">Mode Kustomisasi Tanpa Coding</span>
+                            <h2 class="text-lg font-bold">Form Builder Keuangan RT</h2>
+                            <p class="text-xs text-slate-300 mt-1 leading-relaxed">Atur nominal iuran bulanan, kelola pos dana, dan pantau koneksi Database Cloud otomatis.</p>
+                        </div>
+                        <div class="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center shrink-0">
+                            <i data-lucide="sliders" class="w-5 h-5 text-emerald-300"></i>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Section 5A: Komponen Iuran & Pos Dana -->
+                <div class="bg-white rounded-2xl p-4 sm:p-6 shadow-sm border border-slate-200/80">
+                    <div class="flex items-center justify-between mb-3">
+                        <div>
+                            <h3 class="text-base font-bold text-slate-900">1. Komponen Iuran & Pos Dana</h3>
+                            <p class="text-xs text-slate-500">Ubah nominal default atau nonaktifkan item sementara</p>
+                        </div>
+                    </div>
+
+                    <div id="builder-fee-items-list" class="space-y-2.5 mb-5">
+                        <!-- Rendered dynamically -->
+                    </div>
+
+                    <form onsubmit="handleAddFeeItem(event)" class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-3">
+                        <p class="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                            <i data-lucide="plus-square" class="w-4 h-4 text-emerald-600"></i> Tambah Komponen Iuran / Pos Baru
+                        </p>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                            <div class="sm:col-span-2">
+                                <input type="text" id="new-fee-name" placeholder="Nama Pos (misal: Keamanan / Perbaikan Jalan)" required class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs sm:text-sm bg-white focus:ring-2 focus:ring-emerald-500 outline-none">
+                            </div>
+                            <div>
+                                <input type="number" id="new-fee-amount" min="500" step="500" placeholder="Nominal (Rp)" required class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs sm:text-sm bg-white focus:ring-2 focus:ring-emerald-500 outline-none">
+                            </div>
+                        </div>
+                        <button type="submit" class="w-full sm:w-auto px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition flex items-center justify-center gap-1.5">
+                            <i data-lucide="plus" class="w-4 h-4"></i> Tambahkan ke Form Iuran
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Section 5B: Field Kustom Tambahan di Form Pemasukan -->
+                <div class="bg-white rounded-2xl p-4 sm:p-6 shadow-sm border border-slate-200/80">
+                    <div class="mb-3">
+                        <h3 class="text-base font-bold text-slate-900">2. Field Tambahan Formulir</h3>
+                        <p class="text-xs text-slate-500">Tambahkan input ekstra pada Form Iuran Warga (misal: Blok/Gang, Catatan)</p>
+                    </div>
+
+                    <div id="builder-custom-fields-list" class="space-y-2 mb-4">
+                        <!-- Rendered dynamically -->
+                    </div>
+
+                    <form onsubmit="handleAddCustomField(event)" class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-3">
+                        <p class="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                            <i data-lucide="text-cursor-input" class="w-4 h-4 text-emerald-600"></i> Buat Input Field Baru
+                        </p>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                            <input type="text" id="new-field-label" placeholder="Label (misal: Gang / RT)" required class="px-3 py-2 rounded-lg border border-slate-300 text-xs sm:text-sm bg-white focus:ring-2 focus:ring-emerald-500 outline-none">
+                            <select id="new-field-type" class="px-3 py-2 rounded-lg border border-slate-300 text-xs sm:text-sm bg-white focus:ring-2 focus:ring-emerald-500 outline-none">
+                                <option value="text">Teks Singkat</option>
+                                <option value="tel">Nomor HP / Angka</option>
+                                <option value="select">Pilihan Dropdown</option>
+                            </select>
+                            <input type="text" id="new-field-placeholder" placeholder="Contoh / Opsi (pisahkan koma)" class="px-3 py-2 rounded-lg border border-slate-300 text-xs sm:text-sm bg-white focus:ring-2 focus:ring-emerald-500 outline-none">
+                        </div>
+                        <div class="flex items-center justify-between pt-1">
+                            <label class="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
+                                <input type="checkbox" id="new-field-required" class="rounded text-emerald-600 focus:ring-emerald-500">
+                                Wajib diisi (Required)
+                            </label>
+                            <button type="submit" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold transition flex items-center gap-1.5">
+                                <i data-lucide="plus" class="w-4 h-4"></i> Tambah Field
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Section 5C: Integrasi Database Supabase.com & Cadangan JSON -->
+                <div class="bg-white rounded-2xl p-4 sm:p-6 shadow-sm border border-slate-200/80 space-y-4">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                                <i data-lucide="database" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <h3 class="text-base font-bold text-slate-900">3. Database Cloud Supabase.com</h3>
+                                <p class="text-xs text-slate-500 mt-0.5">Hubungkan ke project Supabase gratis agar data tersimpan permanen & sinkron antar perangkat</p>
+                            </div>
+                        </div>
+                        <span id="builder-db-status" class="text-[11px] font-bold bg-slate-100 text-slate-700 px-2.5 py-1 rounded-full shrink-0">Belum Terhubung</span>
+                    </div>
+
+                    <!-- Form Kredensial Supabase -->
+                    <form onsubmit="saveSupabaseCredentials(event)" class="bg-slate-50 p-3.5 sm:p-4 rounded-xl border border-slate-200 space-y-3">
+                        <div class="grid grid-cols-1 gap-3">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Supabase Project URL <span class="text-rose-500">*</span></label>
+                                <input type="url" id="supabase-url-input" value="https://hdpxlikpmkjjnyqclycd.supabase.co" placeholder="https://hdpxlikpmkjjnyqclycd.supabase.co" required class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs sm:text-sm bg-white focus:ring-2 focus:ring-emerald-500 outline-none font-mono">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Supabase Anon Public Key <span class="text-rose-500">*</span></label>
+                                <input type="password" id="supabase-key-input" placeholder="Tempel Anon Public Key dari Project Settings -> API..." required class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs sm:text-sm bg-white focus:ring-2 focus:ring-emerald-500 outline-none font-mono">
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2 pt-1">
+                            <button type="submit" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-xs">
+                                <i data-lucide="plug-zap" class="w-3.5 h-3.5"></i> Hubungkan & Sinkronkan
+                            </button>
+                            <button type="button" onclick="syncPushToSupabase(true)" class="px-3.5 py-2 rounded-lg bg-white hover:bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold transition flex items-center gap-1.5">
+                                <i data-lucide="cloud-upload" class="w-3.5 h-3.5"></i> Kirim Data Lokal
+                            </button>
+                            <button type="button" onclick="syncPullFromSupabase(true)" class="px-3.5 py-2 rounded-lg bg-white hover:bg-sky-50 text-sky-700 border border-sky-200 text-xs font-bold transition flex items-center gap-1.5">
+                                <i data-lucide="cloud-download" class="w-3.5 h-3.5"></i> Tarik dari Supabase
+                            </button>
+                            <button type="button" id="btn-disconnect-supabase" onclick="disconnectSupabase()" class="hidden px-3 py-2 rounded-lg text-rose-600 hover:bg-rose-50 text-xs font-semibold transition">
+                                Putuskan
+                            </button>
+                        </div>
+                    </form>
+
+                    <!-- Panduan Setup SQL Supabase -->
+                    <details class="bg-emerald-50/60 border border-emerald-200/80 rounded-xl p-3.5 text-xs text-slate-700">
+                        <summary class="font-bold text-emerald-900 cursor-pointer flex items-center justify-between">
+                            <span>Panduan Setup Tabel di SQL Editor Supabase (Klik untuk buka)</span>
+                            <i data-lucide="chevron-down" class="w-4 h-4 text-emerald-700"></i>
+                        </summary>
+                        <div class="mt-3 space-y-2.5 leading-relaxed">
+                            <ol class="list-decimal list-inside space-y-1 text-slate-600">
+                                <li>Buat project gratis di <strong>supabase.com</strong>, lalu buka menu <strong>SQL Editor &rarr; New Query</strong>.</li>
+                                <li>Salin kode SQL di bawah ini, tempelkan, lalu klik tombol <strong>Run</strong>:</li>
+                            </ol>
+                            <div class="relative">
+                                <pre id="supabase-sql-snippet" class="bg-slate-900 text-emerald-300 p-3 rounded-lg text-[11px] overflow-x-auto font-mono leading-relaxed"></pre>
+                                <button type="button" onclick="copySupabaseSQL()" class="mt-2 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-[11px] font-bold inline-flex items-center gap-1.5 transition">
+                                    <i data-lucide="copy" class="w-3.5 h-3.5"></i> Salin Kode SQL Supabase
+                                </button>
+                            </div>
+                            <p class="text-[11px] text-slate-500">3. Buka <strong>Project Settings &rarr; API</strong>, salin <strong>Project URL</strong> dan <strong>anon public key</strong> ke form di atas.</p>
+                        </div>
+                    </details>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 border-t border-slate-100">
+                        <button type="button" onclick="exportBackupJSON()" class="py-2.5 px-4 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold transition flex items-center justify-center gap-2">
+                            <i data-lucide="download" class="w-4 h-4"></i> Unduh Backup Data (.JSON)
+                        </button>
+                        <label class="py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer">
+                            <i data-lucide="upload" class="w-4 h-4"></i> Pulihkan dari File Backup
+                            <input type="file" accept=".json" onchange="importBackupJSON(event)" class="hidden">
+                        </label>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- Bottom Navigation Bar -->
+        <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-3xl bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-[0_-4px_20px_-5px_rgba(0,0,0,0.08)] z-40 nav-safe">
+            <div id="bottom-nav-grid" class="grid grid-cols-5 h-16">
+                <button type="button" onclick="switchTab('dashboard')" data-tab="dashboard" class="nav-btn active flex flex-col items-center justify-center gap-1 text-emerald-700 font-bold transition">
+                    <div class="nav-pill px-2.5 py-1 rounded-full bg-emerald-100 transition">
+                        <i data-lucide="layout-dashboard" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+                    </div>
+                    <span class="text-[10px] sm:text-[11px]">Dashboard</span>
+                </button>
+
+                <button type="button" onclick="switchTab('warga')" data-tab="warga" class="nav-btn flex flex-col items-center justify-center gap-1 text-slate-500 hover:text-slate-800 font-medium transition">
+                    <div class="nav-pill px-2.5 py-1 rounded-full transition">
+                        <i data-lucide="users" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+                    </div>
+                    <span class="text-[10px] sm:text-[11px]">Data Warga</span>
+                </button>
+                
+                <button type="button" onclick="switchTab('catat')" data-tab="catat" class="nav-btn admin-only-nav flex flex-col items-center justify-center gap-1 text-slate-500 hover:text-slate-800 font-medium transition">
+                    <div class="nav-pill px-2.5 py-1 rounded-full transition">
+                        <i data-lucide="plus-circle" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+                    </div>
+                    <span class="text-[10px] sm:text-[11px]">Catat</span>
+                </button>
+                
+                <button type="button" onclick="switchTab('laporan')" data-tab="laporan" class="nav-btn flex flex-col items-center justify-center gap-1 text-slate-500 hover:text-slate-800 font-medium transition">
+                    <div class="nav-pill px-2.5 py-1 rounded-full transition">
+                        <i data-lucide="file-text" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+                    </div>
+                    <span class="text-[10px] sm:text-[11px]">Laporan</span>
+                </button>
+                
+                <button type="button" onclick="switchTab('builder')" data-tab="builder" class="nav-btn admin-only-nav flex flex-col items-center justify-center gap-1 text-slate-500 hover:text-slate-800 font-medium transition">
+                    <div class="nav-pill px-2.5 py-1 rounded-full transition">
+                        <i data-lucide="sliders" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+                    </div>
+                    <span class="text-[10px] sm:text-[11px]">Builder</span>
+                </button>
+            </div>
+        </nav>
+
+    </div>
+
+    <!-- Loads Vite environment first, then the legacy application -->
+    <script type="module" src="/src/js/supabase-client.js"></script>
+</body>
+</html>
